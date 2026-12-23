@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VR Cinema</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14101f;color:#f3efe6;font-family:system-ui,sans-serif;padding:20px}
+h1{color:#ffc94a;margin:0 0 4px}
+button,label,input{display:block;width:100%;font:inherit;padding:14px;margin:10px 0;border-radius:8px;border:1px solid #4a3f66;background:#231c36;color:inherit;text-align:left}
+input[type=file]{display:none}
+#vr{display:none;position:fixed;inset:0;background:#000}
+canvas{width:100%;height:100%}
+#msg{color:#ffc94a}
+</style>
+</head>
+<body>
+<h1>VR Cinema</h1>
+<p>Pick a movie, turn your phone sideways and put it in the VR Box. Tap the screen to pause. Double-tap to exit.</p>
+<div id="list"></div>
+<label>Play a video from my phone<input id="file" type="file" accept="video/*"></label>
+<input id="url" type="url" placeholder="Or paste a direct .mp4 link and press Enter">
+<p id="msg" role="status"></p>
+<div id="vr"><canvas id="c"></canvas></div>
+<video id="v" playsinline style="position:fixed;width:1px;height:1px;opacity:0"></video>
+<script>
+const a='https://archive.org/download/';
+const movies=[
+['Big Buck Bunny',a+'BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4'],
+['Sintel',a+'Sintel/sintel-2048-stereo_512kb.mp4'],
+['Elephants Dream',a+'ElephantsDream/ed_1024_512kb.mp4'],
+['Night of the Living Dead (1968, horror)',a+'night_of_the_living_dead/night_of_the_living_dead_512kb.mp4']];
+const $=id=>document.getElementById(id),v=$('v'),c=$('c'),vr=$('vr'),x=c.getContext('2d');
+movies.forEach(([name,src])=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>play(src);$('list').append(b)});
+$('file').onchange=e=>{const f=e.target.files[0];if(f)play(URL.createObjectURL(f))};
+$('url').onkeydown=e=>{if(e.key==='Enter'&&e.target.value)play(e.target.value)};
+function play(src){
+  $('msg').textContent='';vr.style.display='block';v.src=src;
+  v.play().catch(()=>{});
+  vr.requestFullscreen?.().then(()=>screen.orientation?.lock('landscape')).catch(()=>{});
+  draw();
+}
+let raf;
+function draw(){
+  cancelAnimationFrame(raf);
+  c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio;
+  const h=c.width/2;
+  if(v.videoWidth){
+    const s=Math.min(h*.9/v.videoWidth,c.height*.8/v.videoHeight),w=v.videoWidth*s,t=v.videoHeight*s;
+    for(const o of[0,h])x.drawImage(v,o+(h-w)/2,(c.height-t)/2,w,t);
+  }
+  raf=requestAnimationFrame(draw);
+}
+function stop(){cancelAnimationFrame(raf);v.pause();vr.style.display='none';if(document.fullscreenElement)document.exitFullscreen()}
+let last=0;
+vr.onclick=()=>{const n=Date.now();if(n-last<350)stop();else v.paused?v.play():v.pause();last=n};
+v.onerror=()=>{stop();$('msg').textContent='This video could not load. Check your internet, or try another movie or file.'};
+</script>
+</body>
+</html>
